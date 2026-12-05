@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101827">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>KTM Racing</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#fff;font-family:system-ui,Arial;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.wrap{width:min(100vw,430px);padding:12px;text-align:center}.top{display:flex;justify-content:space-between;align-items:center;margin:4px 6px 10px;font-weight:700}
+canvas{width:100%;height:auto;aspect-ratio:9/16;background:#263342;border:3px solid #fff;border-radius:18px;display:block;touch-action:none}
+.controls{display:flex;gap:14px;justify-content:center;margin-top:12px}.controls button,#start{border:0;border-radius:14px;padding:13px 25px;background:#fbbf24;color:#111827;font-size:20px;font-weight:800;touch-action:manipulation}
+#start{margin-top:12px;font-size:16px}.hint{font-size:13px;color:#cbd5e1;margin:10px}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><span>🏁 KTM RACING</span><span>स्कोर: <b id="score">0</b></span></div>
+<canvas id="game" width="360" height="640" aria-label="बाइक रेसिंग गेम"></canvas>
+<div class="controls"><button id="left">⬅️</button><button id="right">➡️</button></div>
+<button id="start">गेम शुरू करें</button>
+<div class="hint">मोबाइल पर बटन दबाएँ या स्क्रीन के बाएँ/दाएँ हिस्से को छुएँ। दूसरी कारों से बचें!</div>
+</main>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d'),scoreEl=document.getElementById('score'),startBtn=document.getElementById('start');
+const W=360,H=640,lanes=[95,180,265];let player={lane:1,y:520},traffic=[],score=0,running=false,over=false,last=0,spawn=0,speed=3.2;
+function car(x,y,color,playerCar=false){
+  // Arcade-style sport motorcycle, viewed from above
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.fillStyle="#111827";
+  ctx.beginPath(); ctx.ellipse(0,-18,7,14,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0,20,7,14,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=color;
+  ctx.beginPath(); ctx.moveTo(0,-28); ctx.lineTo(12,-8); ctx.lineTo(9,18);
+  ctx.lineTo(0,28); ctx.lineTo(-9,18); ctx.lineTo(-12,-8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle="#dbeafe";
+  ctx.beginPath(); ctx.ellipse(0,-13,6,8,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle="#111827"; ctx.fillRect(-14,-5,28,5);
+  ctx.fillStyle=playerCar?"#fde047":"#f8fafc";
+  ctx.fillRect(-4,23,8,4);
+  ctx.fillStyle="#111827"; ctx.fillRect(-11,-25,5,8); ctx.fillRect(6,-25,5,8);
+  ctx.restore();
+}
+function drawRoad(){ctx.fillStyle='#28734c';ctx.fillRect(0,0,W,H);ctx.fillStyle='#333b49';ctx.fillRect(45,0,270,H);ctx.fillStyle='#f8fafc';ctx.fillRect(42,0,4,H);ctx.fillRect(315,0,4,H);ctx.strokeStyle='#e5e7eb';ctx.lineWidth=4;ctx.setLineDash([28,24]);ctx.lineDashOffset=-(score*2)%52;ctx.beginPath();ctx.moveTo(135,0);ctx.lineTo(135,H);ctx.moveTo(225,0);ctx.lineTo(225,H);ctx.stroke();ctx.setLineDash([])}
+function draw(){drawRoad();traffic.forEach(t=>car(lanes[t.lane],t.y,t.color));car(lanes[player.lane],player.y,'#f97316',true);if(!running){ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='white';ctx.font='bold 27px system-ui';ctx.fillText(over?'गेम खत्म!':'KTM RACING',180,270);ctx.font='17px system-ui';ctx.fillText(over?'फिर से खेलने के लिए शुरू दबाएँ':'ट्रैफिक से बचकर आगे बढ़ें',180,308)}}
+function reset(){player.lane=1;traffic=[];score=0;speed=3.2;spawn=0;over=false;running=true;scoreEl.textContent='0';startBtn.textContent='फिर से शुरू करें';last=performance.now();requestAnimationFrame(loop)}
+function move(d){if(running)player.lane=Math.max(0,Math.min(2,player.lane+d))}
+function loop(now){if(!running){draw();return}let dt=Math.min((now-last)/16.67,2);last=now;spawn+=dt;if(spawn>48){spawn=0;let lane=Math.floor(Math.random()*3);traffic.push({lane,y:-45,color:['#3b82f6','#f59e0b','#a78bfa'][Math.floor(Math.random()*3)]})}traffic.forEach(t=>t.y+=speed*dt);traffic=traffic.filter(t=>t.y<700);score+=dt;speed=Math.min(7,speed+0.001*dt);scoreEl.textContent=Math.floor(score/5);for(const t of traffic){if(t.lane===player.lane&&Math.abs(t.y-player.y)<52){running=false;over=true;startBtn.textContent='फिर से खेलें';draw();return}}draw();requestAnimationFrame(loop)}
+document.getElementById('left').addEventListener('pointerdown',()=>move(-1));document.getElementById('right').addEventListener('pointerdown',()=>move(1));
+c.addEventListener('pointerdown',e=>{const r=c.getBoundingClientRect(),x=e.clientX-r.left;if(x<r.width/2)move(-1);else move(1)});
+startBtn.addEventListener('click',reset);
+draw();
+if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{})); }
+</script></body></html>
